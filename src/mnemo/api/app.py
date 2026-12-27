@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
+import time
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
 
 from mnemo import __version__
 from mnemo.agent.engine import MnemoAgent
@@ -26,6 +31,60 @@ from mnemo.domain.enums import MemoryStatus, MemoryType
 from mnemo.domain.models import AuditEvent, CandidateMemory, SecurityResult, TurnResult
 
 
+def _find_web_index() -> Path | None:
+    """Locate web/index.html reliably across local dev, Docker, and editable installs."""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = parent / "web" / "index.html"
+        if candidate.is_file():
+            return candidate
+    cwd_candidate = Path.cwd() / "web" / "index.html"
+    if cwd_candidate.is_file():
+        return cwd_candidate
+    return None
+
+
+def _resolve_cors_origins(cfg: Settings) -> list[str]:
+    """Resolve allowed CORS origins from settings, defaulting to '*' for smooth initial setup."""
+    raw = getattr(cfg, "cors_allow_origins", None)
+    if isinstance(raw, (list, tuple)):
+        cleaned = [str(item).strip() for item in raw if str(item).strip()]
+        if cleaned:
+            return cleaned
+    elif isinstance(raw, str) and raw.strip():
+        cleaned = [part.strip() for part in raw.split(",") if part.strip()]
+        if cleaned:
+            return cleaned
+    return ["*"]
+
+
+class _SimpleRateLimiter:
+    """In-memory sliding-window rate limiter per client IP and scope.
+
+    Note: State is local to each worker process; for multi-worker deployments
+    requiring a shared counter across instances, use a centralized store such as Redis.
+    """
+
+    def __init__(self, max_requests: int = 40, window_seconds: int = 60) -> None:
+        self.max_requests = max(1, int(max_requests))
+        self.window_seconds = max(1, int(window_seconds))
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def check(self, key: str) -> None:
+        now = time.monotonic()
+        bucket = self._hits[key]
+        while bucket and (now - bucket[0]) > self.window_seconds:
+            bucket.popleft()
+        if len(bucket) >= self.max_requests:
+            retry_after = max(1, int(self.window_seconds - (now - bucket[0])))
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded. Please wait a moment and try again.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        bucket.append(now)
+
+
 def get_agent(request: Request) -> MnemoAgent:
     return request.app.state.agent
 
@@ -38,6 +97,10 @@ def create_app(
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
     owns_agent = agent is None
+
+    max_req = getattr(cfg, "rate_limit_max_requests", 40)
+    window_sec = getattr(cfg, "rate_limit_window_seconds", 60)
+    rate_limiter = _SimpleRateLimiter(max_requests=max_req, window_seconds=window_sec)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -63,12 +126,39 @@ def create_app(
     if not owns_agent:
         app.state.agent = agent
 
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_resolve_cors_origins(cfg),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
+    )
+
+    @app.get("/", response_class=HTMLResponse, tags=["ui"])
+    def serve_web_ui() -> Any:
+        index_path = _find_web_index()
+        if index_path is not None:
+            return FileResponse(index_path, media_type="text/html; charset=utf-8")
+        return HTMLResponse(
+            content=(
+                "<h3>Mnemo API is running.</h3>"
+                "<p>Place <code>web/index.html</code> in the repository root to view the UI.</p>"
+            ),
+            status_code=200,
+        )
+
     @app.get("/health", tags=["system"])
     def health(mnemo: MnemoAgent = Depends(get_agent)) -> dict[str, Any]:
         return mnemo.health()
 
     @app.post("/chat", response_model=TurnResult, tags=["chat"])
-    def chat(body: ChatRequest, mnemo: MnemoAgent = Depends(get_agent)) -> TurnResult:
+    def chat(
+        body: ChatRequest,
+        request: Request,
+        mnemo: MnemoAgent = Depends(get_agent),
+    ) -> TurnResult:
+        client_ip = request.client.host if request.client else "unknown"
+        rate_limiter.check(f"chat:{client_ip}")
         return mnemo.chat(
             body.message,
             conversation_id=body.conversation_id,
@@ -301,8 +391,11 @@ def create_app(
     @app.post("/security/scan", response_model=SecurityResult, tags=["security"])
     def security_scan(
         body: SecurityScanRequest,
+        request: Request,
         mnemo: MnemoAgent = Depends(get_agent),
     ) -> SecurityResult:
+        client_ip = request.client.host if request.client else "unknown"
+        rate_limiter.check(f"scan:{client_ip}")
         return mnemo.guard.inspect(body.text)
 
     return app
