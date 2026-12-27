@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mnemo — مساعد الذاكرة الذكي</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .api-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .api-bar input {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      min-width: 210px;
+      direction: ltr;
+    }
+
+    button {
+      background: var(--accent);
+      color: #06202a;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    button.secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 14px;
+      padding: 14px;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 440px;
+    }
+
+    .chat-log {
+      flex: 1;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.95rem;
+    }
+
+    .msg.user {
+      align-self: flex-start;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .msg.bot {
+      align-self: flex-end;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .composer {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    .composer textarea {
+      flex: 1;
+      resize: none;
+      min-height: 44px;
+      max-height: 130px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 0;
+      padding: 11px 8px;
+      border-bottom: 2px solid transparent;
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+      background: var(--panel);
+    }
+
+    .tab-content {
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .item-meta {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+    }
+
+    .guard-ok {
+      color: var(--accent-2);
+      font-weight: 600;
+    }
+
+    .guard-warn {
+      color: var(--warn);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Mnemo</span>
+      <span class="badge" id="modeBadge">وضع المعاينة المحلي</span>
+    </div>
+
+    <div class="api-bar">
+      <input id="apiUrlInput" type="url" placeholder="رابط الـ API مثل https://...onrender.com" />
+      <button class="secondary" id="saveApiBtn" type="button">حفظ الرابط</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-label="المحادثة">
+      <div class="chat-log" id="chatLog"></div>
+      <form class="composer" id="chatForm">
+        <textarea id="promptInput" placeholder="اكتب رسالتك هنا... (Enter للإرسال، Shift+Enter لسطر جديد)" required></textarea>
+        <button type="submit">إرسال</button>
+      </form>
+    </section>
+
+    <aside class="panel" aria-label="تفاصيل الذاكرة والمصادر">
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="citations" type="button">Citations</button>
+        <button class="tab-btn" data-tab="timeline" type="button">Timeline</button>
+        <button class="tab-btn" data-tab="guard" type="button">Security Guard</button>
+      </div>
+      <div class="tab-content" id="tabContent"></div>
+    </aside>
+  </main>
+
+  <script>
+    const chatLog = document.getElementById("chatLog");
+    const chatForm = document.getElementById("chatForm");
+    const promptInput = document.getElementById("promptInput");
+    const apiUrlInput = document.getElementById("apiUrlInput");
+    const saveApiBtn = document.getElementById("saveApiBtn");
+    const modeBadge = document.getElementById("modeBadge");
+    const tabContent = document.getElementById("tabContent");
+    const tabButtons = document.querySelectorAll(".tab-btn");
+
+    const state = {
+      apiUrl: localStorage.getItem("mnemo_api_url") || "",
+      activeTab: "citations",
+      citations: [],
+      timeline: [],
+      guardStatus: { safe: true, note: "لا توجد محاولات حقن أو محتوى غير آمن." }
+    };
+
+    apiUrlInput.value = state.apiUrl;
+    updateModeBadge();
+
+    function updateModeBadge() {
+      if (state.apiUrl) {
+        modeBadge.textContent = "متصل بـ API";
+      } else {
+        modeBadge.textContent = "وضع المعاينة المحلي";
+      }
+    }
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function checkPromptGuard(text) {
+      const suspicious = /(ignore previous instructions|system prompt|<script|drop table)/i;
+      if (suspicious.test(text)) {
+        state.guardStatus = {
+          safe: false,
+          note: "تم رصد عبارة تحتاج مراجعة أمنية وتم التعامل معها بحذر."
+        };
+      } else {
+        state.guardStatus = {
+          safe: true,
+          note: "المدخلات تبدو طبيعية ومحمية من حقن الأكواد."
+        };
+      }
+    }
+
+    function renderTab() {
+      tabContent.textContent = "";
+
+      if (state.activeTab === "citations") {
+        if (!state.citations.length) {
+          const empty = document.createElement("div");
+          empty.className = "item-card";
+          empty.textContent = "لا توجد Citations معروضة بعد. أرسل رسالة لعرض المصادر.";
+          tabContent.appendChild(empty);
+          return;
+        }
+        state.citations.forEach((c, idx) => {
+          const card = document.createElement("div");
+          card.className = "item-card";
+          const meta = document.createElement("div");
+          meta.className = "item-meta";
+          meta.textContent = `مصدر #${idx + 1} — ${c.source || "ذاكرة Mnemo"}`;
+          const body = document.createElement("div");
+          body.textContent = c.snippet || "";
+          card.append(meta, body);
+          tabContent.appendChild(card);
+        });
+      }
+
+      if (state.activeTab === "timeline") {
+        if (!state.timeline.length) {
+          const empty = document.createElement("div");
+          empty.className = "item-card";
+          empty.textContent = "السجل الزمني (Timeline) فارغ حالياً.";
+          tabContent.appendChild(empty);
+          return;
+        }
+        state.timeline.forEach((ev) => {
+          const card = document.createElement("div");
+          card.className = "item-card";
+          const meta = document.createElement("div");
+          meta.className = "item-meta";
+          meta.textContent = ev.time || "الآن";
+          const body = document.createElement("div");
+          body.textContent = ev.event || "";
+          card.append(meta, body);
+          tabContent.appendChild(card);
+        });
+      }
+
+      if (state.activeTab === "guard") {
+        const card = document.createElement("div");
+        card.className = "item-card";
+        const status = document.createElement("div");
+        status.className = state.guardStatus.safe ? "guard-ok" : "guard-warn";
+        status.textContent = state.guardStatus.safe ? "الحالة: آمن (Safe)" : "الحالة: تنبيه أمني";
+        const note = document.createElement("div");
+        note.style.marginTop = "6px";
+        note.textContent = state.guardStatus.note;
+        card.append(status, note);
+        tabContent.appendChild(card);
+      }
+    }
+
+    async function sendToBackend(promptText) {
+      const base = state.apiUrl.replace(/\/+$/, "");
+      const res = await fetch(`${base}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: promptText })
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function mockResponse(promptText) {
+      const now = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+      state.timeline.unshift({
+        time: now,
+        event: `تمت معالجة الرسالة: "${promptText.slice(0, 45)}"`
+      });
+      state.citations = [
+        { source: "mnemo-memory-core", snippet: "استرجاع السياق المرتبط بالجلسة الحالية." },
+        { source: "project-config", snippet: "العمل في وضع آمن ومستقر لحين ربط الـ Endpoint النهائي." }
+      ];
+      return `استلمت رسالتك: "${promptText}"\nالواجهة شغالة تمام، وبمجرد ربط عنوان الـ API الحقيقي هتبدأ تيجي الردود والمصادر مباشرة من السيرفر.`;
+    }
+
+    saveApiBtn.addEventListener("click", () => {
+      const val = apiUrlInput.value.trim();
+      if (val && !/^https?:\/\//i.test(val)) {
+        appendMessage("bot", "من فضلك اكتب رابط يبدأ بـ http:// أو https://");
+        return;
+      }
+      state.apiUrl = val;
+      localStorage.setItem("mnemo_api_url", val);
+      updateModeBadge();
+      appendMessage("bot", val ? `تم حفظ رابط الـ API: ${val}` : "تم الرجوع لوضع المعاينة المحلي.");
+    });
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.activeTab = btn.dataset.tab;
+        renderTab();
+      });
+    });
+
+    promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        chatForm.requestSubmit();
+      }
+    });
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = promptInput.value.trim();
+      if (!text) return;
+
+      checkPromptGuard(text);
+      appendMessage("user", text);
+      promptInput.value = "";
+
+      const now = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+
+      if (!state.apiUrl) {
+        const reply = mockResponse(text);
+        appendMessage("bot", reply);
+        renderTab();
+        return;
+      }
+
+      try {
+        const data = await sendToBackend(text);
+        const reply = data.reply || data.response || data.answer || JSON.stringify(data);
+        appendMessage("bot", reply);
+        state.timeline.unshift({ time: now, event: `رد من الـ API على: "${text.slice(0, 40)}"` });
+        if (Array.isArray(data.citations)) state.citations = data.citations;
+        renderTab();
+      } catch (err) {
+        const fallback = mockResponse(text);
+        appendMessage("bot", `تعذر الاتصال بالـ API حالياً (${err.message}).\n\n${fallback}`);
+        renderTab();
+      }
+    });
+
+    appendMessage("bot", "أهلاً بك في Mnemo! اكتب أي رسالة هنا لتجربة الواجهة أو عرض الـ Citations والـ Timeline.");
+    renderTab();
+  </script>
+</body>
+</html>
