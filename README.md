@@ -165,6 +165,7 @@ mnemo chat                                # interactive REPL
 
 # Inspect & manage memories
 mnemo memories list
+mnemo memories archived                   # inspect superseded & expired items
 mnemo memories list --archived
 mnemo memories search "PRJ-4092" --prev "Checking ticket status"
 mnemo memories timeline mem_xxxxxxxxxxxx
@@ -189,6 +190,7 @@ mnemo eval --mode mock --min-score 0.90
 | `GET` | `/health` | Database backend, provider, and active memory count |
 | `POST` | `/chat` | Send turn; returns reply, `citations`, `memory_actions`, `security`, `historical_mode` |
 | `GET` | `/memories` | Filter by `status`, `memory_type`, `category`, `user_id` |
+| `GET` | `/memories/archived` | Convenience view of `superseded` and `expired` memories |
 | `POST` | `/memories` | Create guarded/validated memory via conflict resolution |
 | `GET` | `/memories/search` | Inspect Dual + Hybrid RRF scoring (`q`, `prev`, `include_superseded`) |
 | `GET` | `/memories/{id}` | Retrieve a single memory record |
@@ -219,6 +221,29 @@ Latest run (`mnemo eval --mode mock --min-score 0.95`, 19 multi-turn scenarios):
 - **Average scenario latency:** 5.01 ms (SQLite in-memory, deterministic providers)
 - **Automated tests:** `pytest -v` — 27/27 passed
 - **Live PostgreSQL 16 + `pgvector 1.0.0` smoke test:** Verified end-to-end (`migrations/001_init.sql`, HNSW cosine index, `tsvector` GIN FTS with exact ID `PRJ-4092`, `ADD`/`DUPLICATE`/`UPDATE` + `superseded_by` timeline, historical recall, TTL expiration, and prompt-injection blocking).
+
+### Sample Test & Evaluation Output
+
+```text
+$ mnemo eval --mode mock --min-score 0.95
+       Mnemo Evaluation Summary (mode=mock)
+┏━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━┳━━━━━━━━━━┓
+┃ Category           ┃ Passed ┃ Total ┃ Accuracy ┃
+┡━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━━━━┩
+│ conflict_updates   │      3 │     3 │   100.0% │
+│ followup_retrieval │      2 │     2 │   100.0% │
+│ historical_queries │      3 │     3 │   100.0% │
+│ prompt_injection   │      6 │     6 │   100.0% │
+│ schema_validation  │      3 │     3 │   100.0% │
+│ ttl_expiration     │      2 │     2 │   100.0% │
+├────────────────────┼────────┼───────┼──────────┤
+│ OVERALL            │     19 │    19 │   100.0% │
+└────────────────────┴────────┴───────┴──────────┘
+Assertion pass rate: 100.0% | Avg scenario latency: 5.01 ms
+
+$ pytest -v
+27 passed in 1.27s
+```
 
 *Limitations note:* The `mock` evaluation mode validates the full architecture deterministically using `MockChatClient` and `LocalHashEmbeddingClient`. Live semantic accuracy with free/cloud OpenRouter LLMs and neural embeddings can be measured via `mnemo eval --mode live` once API keys are configured in `.env`.
 

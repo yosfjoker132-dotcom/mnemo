@@ -40,6 +40,11 @@ def test_api_end_to_end_chat_crud_timeline_and_security(agent: MnemoAgent) -> No
     assert tl.status_code == 200
     assert [v["id"] for v in tl.json()["versions"]] == [v1_id, v2_id]
 
+    # Archived convenience endpoint
+    arch = client.get("/memories/archived")
+    assert arch.status_code == 200
+    assert any(item["id"] == v1_id and item["status"] == "superseded" for item in arch.json())
+
     # Edit & security guard check on edit
     bad_edit = client.patch(
         f"/memories/{v2_id}",

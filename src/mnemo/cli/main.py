@@ -161,6 +161,24 @@ def list_memories_cmd(
         agent.close()
 
 
+@memories_app.command("archived")
+def archived_memories_cmd(
+    user_id: str | None = typer.Option(None, "--user", "-u"),
+    limit: int = typer.Option(50, "--limit", "-n"),
+    db_url: str | None = typer.Option(None, "--db"),
+) -> None:
+    """Inspect archived (superseded and expired) memories."""
+    list_memories_cmd(
+        archived=True,
+        status=None,
+        memory_type=None,
+        category=None,
+        user_id=user_id,
+        limit=limit,
+        db_url=db_url,
+    )
+
+
 @memories_app.command("search")
 def search_memories_cmd(
     query: str = typer.Argument(..., help="Search query."),

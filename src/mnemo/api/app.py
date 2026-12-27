@@ -220,6 +220,19 @@ def create_app(
             ],
         )
 
+    @app.get("/memories/archived", response_model=list[MemoryResponse], tags=["memories"])
+    def list_archived_memories(
+        user_id: str | None = Query(default=None),
+        limit: int = Query(default=100, ge=1, le=500),
+        mnemo: MnemoAgent = Depends(get_agent),
+    ) -> list[MemoryResponse]:
+        items = mnemo.list_memories(
+            user_id=user_id,
+            statuses=[MemoryStatus.SUPERSEDED, MemoryStatus.EXPIRED],
+            limit=limit,
+        )
+        return [MemoryResponse.from_record(m) for m in items]
+
     @app.get("/memories/{memory_id}", response_model=MemoryResponse, tags=["memories"])
     def get_memory(
         memory_id: str,
