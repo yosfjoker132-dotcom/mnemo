@@ -1,12 +1,13 @@
 """FastAPI application exposing Mnemo chat, memory CRUD, timeline, search, audit, and security APIs."""
 
 from __future__ import annotations
+import time
 
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-import time
+
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
