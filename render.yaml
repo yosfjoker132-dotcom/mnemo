@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: mnemo-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LLM_PROVIDER
+        value: mock
+      - key: EMBEDDING_PROVIDER
+        value: local_hash
+      - key: EMBEDDING_DIM
+        value: "384"
